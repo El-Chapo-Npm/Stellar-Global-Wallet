@@ -1,9 +1,8 @@
-# Stellar Global Wallet SDK
+# @stellar-global-wallet/sdk
 
-Typed, framework-agnostic client for the Stellar Global Wallet API. Works in Node,
-browsers and React Native (no Node-only modules in the runtime path).
+## Bundle size budget
 
-## Install
+The SDK is checked against a bundle size budget in CI using [`size-limit`](https://github.com/ai/size-limit). The budget is defined in `packages/sdk/.size-limit.json` and enforced by the `packages` workflow (`.github/workflows/packages.yml`).
 
 ```bash
 npm install @globe-wallet/sdk
@@ -162,68 +161,10 @@ such as `USDС` (with a Cyrillic `С`) are reported as lookalikes of `USDC`.
 
 ## Signed manifests
 
-Contract ids and network URLs from the API are only trusted after the
-manifest's ed25519 signature checks out against a release key pinned in the
-app. A tampered or unsigned manifest throws `ManifestVerificationError`.
+The SDK is marked side-effect-free (`"sideEffects": false` in `packages/sdk/package.json`) so bundlers can drop unused exports. Import only the symbols you need:
 
 ```ts
-import { verifySignedManifest } from '@globe-wallet/sdk';
-
-const PINNED_KEYS = ['GRELEASE...']; // add the next key here before rotating
-const manifest = verifySignedManifest(await res.json(), PINNED_KEYS);
+import { createWallet } from '@stellar-global-wallet/sdk';
 ```
 
-Release tooling signs with the offline key via
-`signManifest(manifest, process.env.MANIFEST_SIGNING_SECRET)`. To rotate,
-ship the new public key next to the old one, switch signing to the new key,
-then remove the old key in a later release.
-
-## Key management
-
-The SDK exposes a pluggable `Keystore` interface so web, React Native, and
-hardware-wallet integrations can sign transactions and Soroban authorization
-entries without exporting private key material:
-
-- **`WebCryptoKeystore`** (Web) — generates or imports Ed25519 keys with
-  `extractable: false` and persists `CryptoKey` handles in IndexedDB. Raw
-  private key bytes never leave WebCrypto.
-- **`ExpoSecureStoreKeystore`** (React Native) — stores secret seeds in OS
-  Keychain / Keystore via `expo-secure-store` (with optional
-  `requireAuthentication`) while keeping only public descriptors in the index.
-- **`HardwareWalletKeystore`** — delegates signing to a `HardwareWalletDevice`
-  and verifies returned signatures and envelope hashes locally before returning.
-- **`withBiometricGate`** — wraps any `Keystore` with fail-closed biometric
-  gating hooks (`isAvailable`, `authenticate`, `onAuthorized`, `onDenied`) and
-  an optional `unlockWindowMs` cleared via `lock()`.
-- **`toStellarSigner`** — adapts any `Keystore` into a `Signer` compatible
-  with `createGlobeWalletClient`.
-
-```ts
-import {
-  WebCryptoKeystore,
-  withBiometricGate,
-  toStellarSigner,
-  createGlobeWalletClient,
-  Networks,
-} from '@globe-wallet/sdk';
-
-const baseStore = new WebCryptoKeystore();
-await baseStore.generateKey({ label: 'Primary' });
-
-const keystore = withBiometricGate(baseStore, {
-  authenticate: async ({ operation }) => ({
-    verified: await promptUserBiometric(operation),
-  }),
-});
-
-const signer = await toStellarSigner(keystore, {
-  networkPassphrase: Networks.TESTNET,
-});
-
-const client = createGlobeWalletClient('testnet', {
-  rpcUrl: 'https://soroban-testnet.stellar.org',
-  publicKey: signer.address,
-  signTransaction: signer,
-  signAuthEntry: signer,
-});
-```
+Avoid barrel imports that pull in the entire SDK when a narrower entry point is available.
