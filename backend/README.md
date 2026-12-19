@@ -2,7 +2,7 @@
 
 Express + TypeScript API for the Stellar Global Wallet.
 
-## Getting started
+Tracing is configured via environment variables:
 
 ```bash
 cp .env.example .env   # testnet defaults + a live demo contract ID
